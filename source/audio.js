@@ -321,6 +321,33 @@ audio_play_menu_click = () => {
 	osc.stop(now + 0.055);
 },
 
+audio_play_pb_fanfare = () => {
+	if (!audio_ctx || audio_muted || !audio_sfx_enabled) return;
+	if (audio_ctx.state === 'suspended') audio_ctx.resume().catch(() => {});
+	let now = audio_ctx.currentTime;
+	// Carved bronze Quake triad shimmer (D4 -> A4 -> D5 -> F#5)
+	let notes = [293.66, 440.0, 587.33, 739.99];
+	for (let i = 0; i < notes.length; i++) {
+		let t = now + i * 0.075;
+		let osc = audio_ctx.createOscillator();
+		osc.type = i === notes.length - 1 ? 'triangle' : 'sawtooth';
+		osc.frequency.setValueAtTime(notes[i], t);
+		let lp = audio_ctx.createBiquadFilter();
+		lp.type = 'lowpass';
+		lp.frequency.setValueAtTime(1600, t);
+		lp.frequency.exponentialRampToValueAtTime(520, t + 0.36);
+		let g = audio_ctx.createGain();
+		g.gain.setValueAtTime(0.001, t);
+		g.gain.linearRampToValueAtTime(i === notes.length - 1 ? 0.22 : 0.14, t + 0.018);
+		g.gain.exponentialRampToValueAtTime(0.001, t + 0.42);
+		osc.connect(lp);
+		lp.connect(g);
+		g.connect(audio_sfx_gain);
+		osc.start(t);
+		osc.stop(t + 0.45);
+	}
+},
+
 audio_get_ctx_buffer = (buf_l, buf_r) => {
 	let buffer = audio_ctx.createBuffer(2, buf_l.length, AUDIO_SAMPLERATE);
 	buffer.getChannelData(0).set(buf_l);

@@ -13,6 +13,7 @@ document.body.innerHTML =
 				'<span class="m-map" id="hud-level">E1M1</span>' +
 				'<div><span>KILLS</span><b id="hud-kills">0/0</b></div>' +
 				'<div class="m-score"><span>SCORE</span><b id="hud-score">0</b></div>' +
+				'<div id="hud-best-wrap" hidden><span>BEST</span><b id="hud-best">0</b></div>' +
 				'<div><span>TIME</span><b id="hud-time">0:00</b></div>' +
 			'</div>' +
 			'<div class="hud-btns">' +
@@ -108,9 +109,11 @@ document.body.innerHTML =
 		'<div class="q-scrim" id="end-screen" hidden>' +
 			'<h2 class="q-scrim-title q-blood" id="end-title">YOU DIED</h2>' +
 			'<div class="q-scrim-sub" id="end-sub">E1M1 · ENTRYWAY</div>' +
+			'<div class="q-pb-banner" id="end-pb" hidden>&#9733; NEW PERSONAL BEST! &#9733;</div>' +
 			'<p class="q-end-note" id="end-note"></p>' +
 			'<div class="q-end-stats">' +
 				'<div class="q-end-stat"><span>SCORE</span><b id="end-score">0</b></div>' +
+				'<div class="q-end-stat"><span>BEST</span><b id="end-best">0</b></div>' +
 				'<div class="q-end-stat"><span>KILLS</span><b id="end-kills">0/0</b></div>' +
 				'<div class="q-end-stat"><span>TIME</span><b id="end-time">0:00</b></div>' +
 			'</div>' +

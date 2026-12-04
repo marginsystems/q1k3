@@ -201,6 +201,11 @@ html, body {
   pointer-events: none;
   z-index: 9;
 }
+#msg.is-pb {
+  font-size: 20px;
+  color: #ffe8a3;
+  text-shadow: 0 2px 0 #000, 0 0 18px rgba(245, 205, 124, 0.78);
+}
 
 /* Classic Quake bottom HUD: Health left, Weapons center, Ammo right (clean, unmistakably labeled) */
 #hud-bar {
@@ -549,6 +554,24 @@ html, body {
   color: var(--bone);
   letter-spacing: 0.04em;
 }
+.q-pb-banner {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0 0 12px;
+  padding: 5px 16px;
+  border-top: 1px solid rgba(245, 205, 124, 0.55);
+  border-bottom: 1px solid rgba(245, 205, 124, 0.55);
+  background: linear-gradient(90deg, transparent, rgba(201, 134, 64, 0.24), transparent);
+  font-family: "Cinzel", Georgia, serif;
+  font-size: 15px;
+  font-weight: 900;
+  letter-spacing: 0.2em;
+  text-transform: uppercase;
+  color: #ffe7a1;
+  text-shadow: 0 2px 0 #000, 0 0 16px rgba(245, 205, 124, 0.65);
+}
+.q-pb-banner[hidden] { display: none; }
 
 .sr-only-legacy {
   position: absolute;

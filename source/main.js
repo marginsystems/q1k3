@@ -316,6 +316,7 @@ run_loop = (time_now) => {
 
 game_load = async () => {
 	settings_load();
+	if (typeof game_load_pb === 'function') game_load_pb();
 	r_init();
 	settings_apply_ui();
 

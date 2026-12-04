@@ -16,6 +16,9 @@ game_jump_to_next_level = 0,
 
 game_state = 'title', // 'title' | 'playing' | 'paused' | 'dead' | 'victory'
 game_score = 0,
+game_pb = 0,
+game_run_start_pb = 0,
+game_pb_announced = 0,
 game_kills = 0,
 game_level_enemies = 0,
 game_level_kills = 0,
@@ -25,8 +28,26 @@ game_score_reported = 0,
 game_pause_from_title = 0,
 game_had_pointer_lock = 0,
 
+PB_STORAGE_KEY = 'q1k3_arcade_pb_v1',
 GAME_LEVEL_NAMES = ['E1M1 · ENTRYWAY', 'E1M2 · CITADEL'],
 GAME_LEVEL_SHORT = ['E1M1', 'E1M2'],
+
+game_load_pb = () => {
+	try {
+		let v = parseInt(localStorage.getItem(PB_STORAGE_KEY) || '0', 10);
+		game_pb = Number.isFinite(v) && v > 0 ? v : 0;
+	} catch (e) { game_pb = 0; }
+},
+
+game_save_pb = (score) => {
+	let s = Math.round(score);
+	if (s > game_pb) {
+		game_pb = s;
+		try { localStorage.setItem(PB_STORAGE_KEY, String(game_pb)); } catch (e) {}
+		return 1;
+	}
+	return 0;
+},
 
 game_format_time = (sec) => {
 	let s = Math.max(0, Math.floor(sec));
@@ -49,8 +70,18 @@ game_report_score = () => {
 game_add_score = (pts) => {
 	if (!pts) return;
 	game_score += pts;
+	let rounded = Math.round(game_score);
 	let el = document.getElementById('hud-score');
-	if (el) el.textContent = String(Math.round(game_score));
+	if (el) el.textContent = String(rounded);
+	if (rounded > game_pb) {
+		game_save_pb(rounded);
+		if (game_run_start_pb > 0 && !game_pb_announced) {
+			game_pb_announced = 1;
+			audio_play_pb_fanfare();
+			game_flash_fx('fx-pick', 240);
+			game_show_message('★ NEW PERSONAL BEST! ★', 1);
+		}
+	}
 },
 
 game_update_top_hud = () => {
@@ -58,10 +89,16 @@ game_update_top_hud = () => {
 	let kl = document.getElementById('hud-kills');
 	let sc = document.getElementById('hud-score');
 	let tm = document.getElementById('hud-time');
+	let bestWrap = document.getElementById('hud-best-wrap');
+	let bestEl = document.getElementById('hud-best');
 	if (lvl) lvl.textContent = GAME_LEVEL_SHORT[game_map_index] || 'E1M1';
 	if (kl) kl.textContent = game_level_kills + '/' + game_level_enemies;
 	if (sc) sc.textContent = String(Math.round(game_score));
 	if (tm) tm.textContent = game_format_time(game_run_time);
+	if (bestWrap && bestEl) {
+		bestWrap.hidden = game_pb <= 0;
+		bestEl.textContent = String(game_pb);
+	}
 },
 
 game_sync_hud = (weapon) => {
@@ -175,6 +212,8 @@ game_init = (map_index, reset_run = 0) => {
 		game_kills = 0;
 		game_run_time = 0;
 		game_score_reported = 0;
+		game_run_start_pb = game_pb;
+		game_pb_announced = 0;
 	}
 
 	game_entities = [];
@@ -303,25 +342,44 @@ game_show_end_screen = (victory) => {
 	let scr = document.getElementById('end-screen');
 	let title = document.getElementById('end-title');
 	let sub = document.getElementById('end-sub');
+	let pbBanner = document.getElementById('end-pb');
 	let note = document.getElementById('end-note');
 	let retry = document.getElementById('btn-end-retry');
+
+	let finalScore = Math.round(game_score);
+	let isNewPb = finalScore > 0 && finalScore > game_run_start_pb;
+	if (isNewPb) {
+		game_save_pb(finalScore);
+		audio_play_pb_fanfare();
+	}
 
 	if (title) {
 		title.textContent = victory ? 'CITADEL CLEARED' : 'YOU DIED';
 		title.className = 'q-scrim-title ' + (victory ? 'q-gold' : 'q-blood');
 	}
 	if (sub) sub.textContent = victory ? 'CAMPAIGN COMPLETE' : (GAME_LEVEL_NAMES[game_map_index] || 'E1M1');
+	if (pbBanner) pbBanner.hidden = !isNewPb;
 	if (note) {
-		note.textContent = victory
-			? 'Both realms conquered. Final score submitted to Open Web Arcade.'
-			: (game_score > 0 ? 'Run score submitted to Open Web Arcade. Press R to jump right back in.' : 'Press R to jump right back into the fray.');
+		if (isNewPb && game_run_start_pb > 0) {
+			note.textContent = 'Congratulations! You beat your personal best of ' + game_run_start_pb.toLocaleString() + ' pts — saved to Open Web Arcade.';
+		} else if (isNewPb) {
+			note.textContent = 'Congratulations! New personal best set — saved to Open Web Arcade.';
+		} else if (victory) {
+			note.textContent = 'Both realms conquered. Final score submitted to Open Web Arcade.';
+		} else if (finalScore > 0) {
+			note.textContent = 'Run score submitted to Open Web Arcade. Press R to beat your ' + game_pb.toLocaleString() + ' pts best.';
+		} else {
+			note.textContent = 'Press R to jump right back into the fray.';
+		}
 	}
 	if (retry) retry.textContent = victory ? 'PLAY AGAIN [R]' : 'RETRY LEVEL [R]';
 
 	let sc = document.getElementById('end-score');
+	let bs = document.getElementById('end-best');
 	let kl = document.getElementById('end-kills');
 	let tm = document.getElementById('end-time');
-	if (sc) sc.textContent = String(Math.round(game_score));
+	if (sc) sc.textContent = String(finalScore);
+	if (bs) bs.textContent = String(game_pb);
 	if (kl) kl.textContent = victory ? String(game_kills) : (game_level_kills + '/' + game_level_enemies);
 	if (tm) tm.textContent = game_format_time(game_run_time);
 	if (scr) scr.hidden = false;
@@ -343,11 +401,12 @@ game_spawn = (type, pos, p1, p2) => {
 	return entity;
 },
 
-game_show_message = (text) => {
+game_show_message = (text, is_pb = 0) => {
 	msg.textContent = text;
+	msg.classList.toggle('is-pb', !!is_pb);
 	msg.style.display = 'block';
 	clearTimeout(game_message_timeout);
-	game_message_timeout = setTimeout(() => { msg.style.display = 'none'; }, 2200);
+	game_message_timeout = setTimeout(() => { msg.style.display = 'none'; msg.classList.remove('is-pb'); }, is_pb ? 3000 : 2200);
 },
 
 title_show_message = (heading, sub = '') => {
