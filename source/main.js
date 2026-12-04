@@ -323,8 +323,8 @@ game_load = async () => {
 	ttt(texture_data).map(r_create_texture);
 
 	// Load map & model containers
-	map_data = await map_load_container('build/l');
-	model_data = await model_load_container('build/m');
+	map_data = await map_load_container('build/l.bin');
+	model_data = await model_load_container('build/m.bin');
 
 	// Create models. Many models share the same geometry just with different
 	// sizes and textures.
