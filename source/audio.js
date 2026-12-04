@@ -43,16 +43,74 @@
 
 let 
 audio_ctx,
+audio_master_gain,
+audio_music_gain,
+audio_sfx_gain,
+audio_amb_gain,
+audio_noise_buf,
+audio_music_enabled = 1,
+audio_sfx_enabled = 1,
+audio_muted = 0,
+audio_ducked = 0,
 AUDIO_SAMPLERATE = 44100, // Samples per second
 AUDIO_TAB_SIZE = 4096,
 AUDIO_TAB_MASK = AUDIO_TAB_SIZE-1,
 AUDIO_TAB = new Float32Array(AUDIO_TAB_SIZE*4), // 4 oscilators
 
+audio_sync_gains = () => {
+	if (!audio_ctx || !audio_master_gain) return;
+	let now = audio_ctx.currentTime;
+	let mVol = (audio_muted || !audio_music_enabled) ? 0 : (audio_ducked ? 0.28 : 0.72);
+	let sVol = (audio_muted || !audio_sfx_enabled) ? 0 : 1.05;
+	let aVol = (audio_muted || !audio_music_enabled) ? 0 : (audio_ducked ? 0.04 : 0.11);
+	audio_music_gain.gain.setTargetAtTime(mVol, now, 0.04);
+	audio_sfx_gain.gain.setTargetAtTime(sVol, now, 0.02);
+	if (audio_amb_gain) audio_amb_gain.gain.setTargetAtTime(aVol, now, 0.08);
+},
+
 audio_init = () => {
+	if (audio_ctx) {
+		if (audio_ctx.state === 'suspended') audio_ctx.resume().catch(() => {});
+		return;
+	}
 	// This function needs to be called in response to a user action, as it
 	// tries to activate the audio context.
-	audio_ctx = new AudioContext();
-	audio_ctx.resume();
+	let AC = window.AudioContext || window.webkitAudioContext;
+	audio_ctx = new AC();
+	audio_ctx.resume().catch(() => {});
+
+	audio_master_gain = audio_ctx.createGain();
+	audio_master_gain.gain.value = 1;
+	audio_master_gain.connect(audio_ctx.destination);
+
+	audio_music_gain = audio_ctx.createGain();
+	audio_music_gain.connect(audio_master_gain);
+
+	audio_sfx_gain = audio_ctx.createGain();
+	audio_sfx_gain.connect(audio_master_gain);
+
+	// Shared 2-second white noise buffer for footsteps, doors, and dungeon air
+	let nLen = AUDIO_SAMPLERATE * 2;
+	audio_noise_buf = audio_ctx.createBuffer(1, nLen, AUDIO_SAMPLERATE);
+	let nd = audio_noise_buf.getChannelData(0);
+	for (let i = 0; i < nLen; i++) nd[i] = Math.random() * 2 - 1;
+
+	// Subtle dark stone dungeon air + distant torch crackle bed (fills quiet openings)
+	let ambSrc = audio_ctx.createBufferSource();
+	ambSrc.buffer = audio_noise_buf;
+	ambSrc.loop = true;
+	let ambLp = audio_ctx.createBiquadFilter();
+	ambLp.type = 'lowpass';
+	ambLp.frequency.value = 165;
+	ambLp.Q.value = 1.8;
+	audio_amb_gain = audio_ctx.createGain();
+	audio_amb_gain.gain.value = 0.0001;
+	ambSrc.connect(ambLp);
+	ambLp.connect(audio_amb_gain);
+	audio_amb_gain.connect(audio_master_gain);
+	ambSrc.start();
+
+	audio_sync_gains();
 
 	// Generate the lookup tables
 	for (let i = 0; i < AUDIO_TAB_SIZE; i++) {
@@ -64,17 +122,203 @@ audio_init = () => {
 },
 
 audio_play = (buffer, volume = 1, loop = 0, pan = 0) => {
+	if (!audio_ctx || !buffer) return;
+	if (audio_ctx.state === 'suspended') audio_ctx.resume().catch(() => {});
 	let gain = audio_ctx.createGain(),
 		source = audio_ctx.createBufferSource(),
 		panner = audio_ctx.createStereoPanner();
 	gain.gain.value = volume;
-	gain.connect(audio_ctx.destination);
+	gain.connect(loop ? audio_music_gain : audio_sfx_gain);
 	panner.connect(gain);
-	panner.pan.value = pan;
+	panner.pan.value = Math.max(-1, Math.min(1, pan || 0));
 	source.buffer = buffer;
-	source.loop = loop;
+	source.loop = !!loop;
 	source.connect(panner);
 	source.start();
+	return source;
+},
+
+audio_play_footstep = () => {
+	if (!audio_ctx || audio_muted || !audio_sfx_enabled) return;
+	if (audio_ctx.state === 'suspended') audio_ctx.resume().catch(() => {});
+	let now = audio_ctx.currentTime;
+	// Gritty stone boot crunch
+	let src = audio_ctx.createBufferSource();
+	src.buffer = audio_noise_buf;
+	let bp = audio_ctx.createBiquadFilter();
+	bp.type = 'bandpass';
+	bp.frequency.value = 260 + Math.random() * 140;
+	bp.Q.value = 1.4;
+	let g = audio_ctx.createGain();
+	g.gain.setValueAtTime(0.001, now);
+	g.gain.linearRampToValueAtTime(0.18, now + 0.008);
+	g.gain.exponentialRampToValueAtTime(0.001, now + 0.075);
+	src.connect(bp);
+	bp.connect(g);
+	g.connect(audio_sfx_gain);
+	src.start(now, Math.random() * 1.2, 0.085);
+
+	// Low boot heel thud
+	let osc = audio_ctx.createOscillator();
+	osc.type = 'triangle';
+	osc.frequency.setValueAtTime(92 + Math.random() * 16, now);
+	osc.frequency.exponentialRampToValueAtTime(42, now + 0.06);
+	let og = audio_ctx.createGain();
+	og.gain.setValueAtTime(0.14, now);
+	og.gain.exponentialRampToValueAtTime(0.001, now + 0.065);
+	osc.connect(og);
+	og.connect(audio_sfx_gain);
+	osc.start(now);
+	osc.stop(now + 0.07);
+},
+
+audio_play_jump = () => {
+	if (!audio_ctx || audio_muted || !audio_sfx_enabled) return;
+	if (audio_ctx.state === 'suspended') audio_ctx.resume().catch(() => {});
+	let now = audio_ctx.currentTime;
+	let osc = audio_ctx.createOscillator();
+	osc.type = 'sawtooth';
+	osc.frequency.setValueAtTime(115, now);
+	osc.frequency.exponentialRampToValueAtTime(68, now + 0.11);
+	let lp = audio_ctx.createBiquadFilter();
+	lp.type = 'lowpass';
+	lp.frequency.value = 340;
+	let g = audio_ctx.createGain();
+	g.gain.setValueAtTime(0.001, now);
+	g.gain.linearRampToValueAtTime(0.2, now + 0.014);
+	g.gain.exponentialRampToValueAtTime(0.001, now + 0.12);
+	osc.connect(lp);
+	lp.connect(g);
+	g.connect(audio_sfx_gain);
+	osc.start(now);
+	osc.stop(now + 0.13);
+},
+
+audio_play_land = (strength = 1) => {
+	if (!audio_ctx || audio_muted || !audio_sfx_enabled) return;
+	if (audio_ctx.state === 'suspended') audio_ctx.resume().catch(() => {});
+	let now = audio_ctx.currentTime;
+	let vol = Math.min(0.42, 0.16 + strength * 0.22);
+	let osc = audio_ctx.createOscillator();
+	osc.type = 'triangle';
+	osc.frequency.setValueAtTime(105, now);
+	osc.frequency.exponentialRampToValueAtTime(34, now + 0.11);
+	let g = audio_ctx.createGain();
+	g.gain.setValueAtTime(vol, now);
+	g.gain.exponentialRampToValueAtTime(0.001, now + 0.12);
+	osc.connect(g);
+	g.connect(audio_sfx_gain);
+	osc.start(now);
+	osc.stop(now + 0.13);
+
+	let src = audio_ctx.createBufferSource();
+	src.buffer = audio_noise_buf;
+	let lp = audio_ctx.createBiquadFilter();
+	lp.type = 'lowpass';
+	lp.frequency.value = 480;
+	let ng = audio_ctx.createGain();
+	ng.gain.setValueAtTime(vol * 0.65, now);
+	ng.gain.exponentialRampToValueAtTime(0.001, now + 0.09);
+	src.connect(lp);
+	lp.connect(ng);
+	ng.connect(audio_sfx_gain);
+	src.start(now, Math.random(), 0.1);
+},
+
+audio_play_weapon_switch = () => {
+	if (!audio_ctx || audio_muted || !audio_sfx_enabled) return;
+	if (audio_ctx.state === 'suspended') audio_ctx.resume().catch(() => {});
+	let now = audio_ctx.currentTime;
+	let src = audio_ctx.createBufferSource();
+	src.buffer = audio_noise_buf;
+	let bp = audio_ctx.createBiquadFilter();
+	bp.type = 'bandpass';
+	bp.frequency.setValueAtTime(1850, now);
+	bp.frequency.exponentialRampToValueAtTime(920, now + 0.06);
+	bp.Q.value = 3.2;
+	let g = audio_ctx.createGain();
+	g.gain.setValueAtTime(0.24, now);
+	g.gain.exponentialRampToValueAtTime(0.001, now + 0.065);
+	src.connect(bp);
+	bp.connect(g);
+	g.connect(audio_sfx_gain);
+	src.start(now, Math.random(), 0.07);
+},
+
+audio_play_hit_tick = (killed = 0) => {
+	if (!audio_ctx || audio_muted || !audio_sfx_enabled) return;
+	if (audio_ctx.state === 'suspended') audio_ctx.resume().catch(() => {});
+	let now = audio_ctx.currentTime;
+	let osc = audio_ctx.createOscillator();
+	osc.type = killed ? 'square' : 'triangle';
+	osc.frequency.setValueAtTime(killed ? 980 : 1480, now);
+	osc.frequency.exponentialRampToValueAtTime(killed ? 280 : 620, now + (killed ? 0.09 : 0.045));
+	let g = audio_ctx.createGain();
+	g.gain.setValueAtTime(killed ? 0.22 : 0.15, now);
+	g.gain.exponentialRampToValueAtTime(0.001, now + (killed ? 0.095 : 0.05));
+	osc.connect(g);
+	g.connect(audio_sfx_gain);
+	osc.start(now);
+	osc.stop(now + (killed ? 0.1 : 0.055));
+},
+
+audio_play_door = () => {
+	if (!audio_ctx || audio_muted || !audio_sfx_enabled) return;
+	if (audio_ctx.state === 'suspended') audio_ctx.resume().catch(() => {});
+	let now = audio_ctx.currentTime;
+	let src = audio_ctx.createBufferSource();
+	src.buffer = audio_noise_buf;
+	let bp = audio_ctx.createBiquadFilter();
+	bp.type = 'bandpass';
+	bp.frequency.setValueAtTime(140, now);
+	bp.frequency.linearRampToValueAtTime(210, now + 0.35);
+	bp.Q.value = 2.4;
+	let g = audio_ctx.createGain();
+	g.gain.setValueAtTime(0.001, now);
+	g.gain.linearRampToValueAtTime(0.28, now + 0.04);
+	g.gain.exponentialRampToValueAtTime(0.001, now + 0.45);
+	src.connect(bp);
+	bp.connect(g);
+	g.connect(audio_sfx_gain);
+	src.start(now, Math.random(), 0.48);
+},
+
+audio_play_locked = () => {
+	if (!audio_ctx || audio_muted || !audio_sfx_enabled) return;
+	if (audio_ctx.state === 'suspended') audio_ctx.resume().catch(() => {});
+	let now = audio_ctx.currentTime;
+	let osc = audio_ctx.createOscillator();
+	osc.type = 'square';
+	osc.frequency.setValueAtTime(160, now);
+	osc.frequency.setValueAtTime(112, now + 0.06);
+	let lp = audio_ctx.createBiquadFilter();
+	lp.type = 'lowpass';
+	lp.frequency.value = 420;
+	let g = audio_ctx.createGain();
+	g.gain.setValueAtTime(0.18, now);
+	g.gain.exponentialRampToValueAtTime(0.001, now + 0.14);
+	osc.connect(lp);
+	lp.connect(g);
+	g.connect(audio_sfx_gain);
+	osc.start(now);
+	osc.stop(now + 0.15);
+},
+
+audio_play_menu_click = () => {
+	if (!audio_ctx || audio_muted || !audio_sfx_enabled) return;
+	if (audio_ctx.state === 'suspended') audio_ctx.resume().catch(() => {});
+	let now = audio_ctx.currentTime;
+	let osc = audio_ctx.createOscillator();
+	osc.type = 'triangle';
+	osc.frequency.setValueAtTime(240, now);
+	osc.frequency.exponentialRampToValueAtTime(95, now + 0.045);
+	let g = audio_ctx.createGain();
+	g.gain.setValueAtTime(0.16, now);
+	g.gain.exponentialRampToValueAtTime(0.001, now + 0.05);
+	osc.connect(g);
+	g.connect(audio_sfx_gain);
+	osc.start(now);
+	osc.stop(now + 0.055);
 },
 
 audio_get_ctx_buffer = (buf_l, buf_r) => {

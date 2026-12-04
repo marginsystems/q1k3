@@ -10,6 +10,7 @@ class entity_pickup_nails_t extends entity_pickup_t {
 			if (w instanceof(weapon_nailgun_t)) {
 				w._ammo += 50;
 				audio_play(sfx_pickup);
+				if (typeof game_on_pickup === 'function') game_on_pickup('+50 NAILS', 25);
 				this._kill();
 			}
 		}

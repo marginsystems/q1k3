@@ -161,8 +161,8 @@ r_va_p2, r_va_n2,
 r_textures = [],
 
 // Camera position
-r_camera = vec3(0, 0,-50),
-r_camera_pitch = 0.2,
+r_camera = vec3(0, 0, -64),
+r_camera_pitch = 0.16,
 r_camera_yaw = 0,
 
 // We collect all draw calls in an array and draw them all at once at the end
@@ -206,7 +206,22 @@ r_init = () => {
 	gl.enable(gl.DEPTH_TEST);
 	gl.enable(gl.BLEND);
 	gl.enable(gl.CULL_FACE);
-	gl.viewport(0,0,c.width,c.height);
+	r_resize(r_target_height);
+},
+
+r_target_height = 180,
+
+r_resize = (height_px) => {
+	r_target_height = height_px || r_target_height || 180;
+	let rect = g.getBoundingClientRect(),
+		aspect = (rect.width > 0 && rect.height > 0) ? (rect.width / rect.height) : (16 / 9);
+	aspect = Math.max(0.75, Math.min(3.2, aspect));
+	c.height = r_target_height;
+	c.width = Math.max(160, Math.round(r_target_height * aspect));
+	c.classList.toggle('is-smooth', r_target_height >= 450);
+	if (gl) {
+		gl.viewport(0, 0, c.width, c.height);
+	}
 },
 
 r_compile_shader = (shader_type, shader_source) => {
@@ -245,7 +260,7 @@ r_prepare_frame = (r,g,b) => {
 },
 
 r_end_frame = () => {
-	gl.uniform4f(r_u_camera, r_camera.x, r_camera.y, r_camera.z, 16/9);
+	gl.uniform4f(r_u_camera, r_camera.x, r_camera.y, r_camera.z, c.width / c.height);
 	gl.uniform2f(r_u_mouse, r_camera_yaw, r_camera_pitch);
 	gl.uniform3fv(r_u_lights, r_light_buffer);
 

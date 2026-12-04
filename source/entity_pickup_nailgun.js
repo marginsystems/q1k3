@@ -13,7 +13,14 @@ class entity_pickup_nailgun_t extends entity_pickup_t {
 
 	_pickup() {
 		audio_play(sfx_pickup);
-		game_entity_player._weapon_index = game_entity_player._weapons.push(new weapon_nailgun_t) - 1;
+		let idx = game_entity_player._weapons.findIndex(w => w instanceof weapon_nailgun_t);
+		if (idx > -1) {
+			game_entity_player._weapons[idx]._ammo += 50;
+			game_entity_player._weapon_index = idx;
+		} else {
+			game_entity_player._weapon_index = game_entity_player._weapons.push(new weapon_nailgun_t) - 1;
+		}
+		if (typeof game_on_pickup === 'function') game_on_pickup('NAILGUN ACQUIRED', 75);
 		this._kill();
 	}
 }

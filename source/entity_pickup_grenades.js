@@ -11,6 +11,7 @@ class entity_pickup_grenades_t extends entity_pickup_t {
 			if (w instanceof(weapon_grenadelauncher_t)) {
 				w._ammo += 10;
 				audio_play(sfx_pickup);
+				if (typeof game_on_pickup === 'function') game_on_pickup('+10 GRENADES', 25);
 				this._kill();
 			}
 		}

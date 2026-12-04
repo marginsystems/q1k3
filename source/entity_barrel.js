@@ -26,5 +26,6 @@ class entity_barrel_t extends entity_t {
 		}
 		game_spawn(entity_light_t, vec3_add(this.p, vec3(0,16,0)), 250, 0x08f)._die_at = game_time + 0.2;
 		game_entities_enemies = game_entities_enemies.filter(e => e != this);
+		if (typeof game_add_score === 'function') game_add_score(50);
 	}
 }

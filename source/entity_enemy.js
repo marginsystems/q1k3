@@ -162,8 +162,12 @@ class entity_enemy_t extends entity_t {
 	}
 
 	_receive_damage(from, amount) {
+		let was_dead = this._dead;
 		super._receive_damage(from, amount);
 		this._play_sound(sfx_enemy_hit);
+		if (!was_dead && typeof game_on_enemy_hit === 'function') {
+			game_on_enemy_hit(this, this._dead);
+		}
 
 		// Wake up if we're idle or patrolling
 		if (this._state == this._STATE_IDLE || this._state == this._STATE_PATROL) {
@@ -181,6 +185,9 @@ class entity_enemy_t extends entity_t {
 		}
 		this._play_sound(sfx_enemy_gib);
 		game_entities_enemies = game_entities_enemies.filter(e => e != this);
+		if (typeof game_on_enemy_kill === 'function') {
+			game_on_enemy_kill(this);
+		}
 	}
 
 	_did_collide(axis) {

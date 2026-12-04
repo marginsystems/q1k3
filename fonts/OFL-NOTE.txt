@@ -1,0 +1,3 @@
+Self-hosted SIL Open Font License 1.1 fonts for Q1K3 Arcade Edition:
+- Cinzel (Natanael Gama / Google Fonts, OFL-1.1)
+- JetBrains Mono (JetBrains s.r.o., OFL-1.1)

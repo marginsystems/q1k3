@@ -1,0 +1,567 @@
+@font-face {
+  font-family: "Cinzel";
+  src: url("fonts/Cinzel.woff2") format("woff2");
+  font-weight: 400 900;
+  font-display: swap;
+}
+@font-face {
+  font-family: "JetBrains Mono";
+  src: url("fonts/JetBrainsMono.woff2") format("woff2");
+  font-weight: 400 700;
+  font-display: swap;
+}
+
+:root {
+  --bronze-hi: #f5cd7c;
+  --bronze: #c98640;
+  --bronze-lo: #6f421a;
+  --bone: #e5d8c3;
+  --ash: #9d8d79;
+  --blood: #d83b28;
+  --blood-hi: #ff5b45;
+}
+
+* {
+  box-sizing: border-box;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+html, body {
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  padding: 0;
+  overflow: hidden;
+  background: #090705;
+  color: var(--bone);
+  font-family: "Cinzel", Georgia, serif;
+}
+
+#g {
+  position: relative;
+  width: 100vw;
+  height: 100vh;
+  height: 100dvh;
+  overflow: hidden;
+  background: #090705;
+}
+
+#c {
+  display: block;
+  width: 100%;
+  height: 100%;
+  image-rendering: pixelated;
+  image-rendering: crisp-edges;
+  background: #090705;
+}
+#c.is-smooth {
+  image-rendering: auto;
+}
+
+/* Carved molten-bronze gradient text like classic Quake numerals & headers */
+.q-gold {
+  background: linear-gradient(180deg, #ffe3a3 0%, #d49043 52%, #7c4518 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  filter: drop-shadow(0 2px 0 rgba(0, 0, 0, 0.95)) drop-shadow(0 4px 10px rgba(0, 0, 0, 0.7));
+}
+.q-blood {
+  background: linear-gradient(180deg, #ff7a66 0%, #d63624 55%, #6b1109 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  filter: drop-shadow(0 2px 0 rgba(0, 0, 0, 0.95)) drop-shadow(0 4px 14px rgba(140, 12, 0, 0.65));
+}
+
+/* Damage / pickup screen edge vignette */
+#fx {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 90ms linear;
+  z-index: 4;
+}
+#fx.fx-dmg {
+  background: radial-gradient(ellipse at center, transparent 38%, rgba(196, 26, 14, 0.66) 100%);
+  opacity: 1;
+}
+#fx.fx-pick {
+  background: radial-gradient(ellipse at center, transparent 52%, rgba(244, 198, 110, 0.32) 100%);
+  opacity: 1;
+}
+
+/* Crosshair + hitmarker */
+#xhair {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 22px;
+  height: 22px;
+  transform: translate(-50%, -50%);
+  pointer-events: none;
+  z-index: 6;
+  display: none;
+}
+#xhair.is-on { display: block; }
+#xhair i {
+  position: absolute;
+  background: rgba(245, 205, 124, 0.9);
+  box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.85);
+}
+#xhair .xh-t { left: 10px; top: 2px; width: 2px; height: 5px; }
+#xhair .xh-b { left: 10px; bottom: 2px; width: 2px; height: 5px; }
+#xhair .xh-l { top: 10px; left: 2px; width: 5px; height: 2px; }
+#xhair .xh-r { top: 10px; right: 2px; width: 5px; height: 2px; }
+#xhair .xh-c { left: 10px; top: 10px; width: 2px; height: 2px; opacity: 0.75; }
+
+#xhair.is-hit i {
+  background: var(--blood-hi);
+  box-shadow: 0 0 6px rgba(255, 91, 69, 0.9), 0 0 0 1px rgba(0, 0, 0, 0.9);
+}
+#xhair.is-hit .xh-t { top: 0; }
+#xhair.is-hit .xh-b { bottom: 0; }
+#xhair.is-hit .xh-l { left: 0; }
+#xhair.is-hit .xh-r { right: 0; }
+
+/* Whisper-quiet top telemetry (no heavy box — floats over the 3D scene) */
+#hud-top {
+  position: absolute;
+  top: 12px;
+  left: 16px;
+  right: 16px;
+  display: none;
+  align-items: center;
+  justify-content: space-between;
+  pointer-events: none;
+  z-index: 8;
+}
+#hud-top.is-on { display: flex; }
+
+.hud-meta {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 14px;
+  font-family: "JetBrains Mono", ui-monospace, monospace;
+  font-size: 12px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  text-shadow: 0 1px 0 #000, 0 2px 6px rgba(0, 0, 0, 0.95);
+}
+.hud-meta .m-map {
+  font-family: "Cinzel", Georgia, serif;
+  font-size: 14px;
+  font-weight: 800;
+  color: var(--bronze-hi);
+  letter-spacing: 0.14em;
+}
+.hud-meta span { color: var(--ash); font-size: 10.5px; margin-right: 4px; }
+.hud-meta b { color: var(--bone); font-variant-numeric: tabular-nums; }
+.hud-meta .m-score b { color: var(--bronze-hi); }
+
+.hud-btns {
+  display: inline-flex;
+  gap: 10px;
+  pointer-events: auto;
+}
+.hud-ghost-btn {
+  appearance: none;
+  border: 0;
+  background: transparent;
+  padding: 4px 6px;
+  color: rgba(229, 216, 195, 0.72);
+  font-family: "JetBrains Mono", ui-monospace, monospace;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  text-shadow: 0 1px 0 #000, 0 2px 6px #000;
+  cursor: pointer;
+}
+.hud-ghost-btn:hover { color: var(--bronze-hi); }
+.hud-ghost-btn.is-muted { color: var(--blood-hi); }
+
+/* Center combat / pickup callout */
+#msg {
+  position: absolute;
+  top: 56px;
+  left: 50%;
+  transform: translateX(-50%);
+  display: none;
+  font-family: "Cinzel", Georgia, serif;
+  font-size: 16px;
+  font-weight: 800;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  color: var(--bronze-hi);
+  text-shadow: 0 2px 0 #000, 0 0 14px rgba(0, 0, 0, 0.95);
+  white-space: nowrap;
+  pointer-events: none;
+  z-index: 9;
+}
+
+/* Classic Quake bottom HUD: Health left, Weapons center, Ammo right (clean, unmistakably labeled) */
+#hud-bar {
+  position: absolute;
+  bottom: 14px;
+  left: 22px;
+  right: 22px;
+  display: none;
+  align-items: flex-end;
+  justify-content: space-between;
+  pointer-events: none;
+  z-index: 8;
+}
+#hud-bar.is-on { display: flex; }
+
+.hud-readout {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  min-width: 110px;
+}
+.hud-readout.is-right {
+  align-items: flex-end;
+}
+.hud-readout-lbl {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-family: "JetBrains Mono", ui-monospace, monospace;
+  font-size: 10.5px;
+  font-weight: 700;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  color: var(--ash);
+  text-shadow: 0 1px 0 #000, 0 2px 6px #000;
+  margin-bottom: 2px;
+}
+.hud-readout-lbl svg {
+  width: 12px;
+  height: 12px;
+  color: var(--bronze);
+  filter: drop-shadow(0 1px 0 #000);
+}
+.hud-num {
+  font-family: "Cinzel", Georgia, serif;
+  font-size: clamp(32px, 4.4vw, 48px);
+  font-weight: 900;
+  line-height: 0.95;
+  letter-spacing: 0.04em;
+  font-variant-numeric: tabular-nums;
+}
+.hud-sub {
+  font-family: "JetBrains Mono", ui-monospace, monospace;
+  font-size: 10px;
+  letter-spacing: 0.14em;
+  color: var(--bronze);
+  text-transform: uppercase;
+  text-shadow: 0 1px 0 #000;
+  margin-top: 2px;
+}
+
+.hud-weapons {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  padding-bottom: 4px;
+}
+.wslot {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 4px;
+  font-family: "JetBrains Mono", ui-monospace, monospace;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  color: rgba(157, 141, 121, 0.3);
+  text-shadow: 0 1px 0 #000;
+  padding-bottom: 3px;
+  border-bottom: 2px solid transparent;
+}
+.wslot.is-owned {
+  color: rgba(229, 216, 195, 0.65);
+}
+.wslot.is-active {
+  color: var(--bronze-hi);
+  border-bottom-color: var(--bronze-hi);
+  text-shadow: 0 1px 0 #000, 0 0 10px rgba(245, 205, 124, 0.4);
+}
+.key-badge {
+  display: none;
+  align-items: center;
+  gap: 4px;
+  margin-left: 6px;
+  font-family: "JetBrains Mono", ui-monospace, monospace;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  color: #ffe391;
+  text-shadow: 0 1px 0 #000, 0 0 10px rgba(245, 205, 124, 0.55);
+}
+.key-badge.is-on { display: inline-flex; }
+.key-badge svg { width: 13px; height: 13px; }
+
+/* Title overlay — borderless Quake 1 style, leaving spinning 3D Q front and center */
+#ts {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  align-items: center;
+  padding: 20px 24px 24px;
+  background: linear-gradient(180deg, rgba(9, 7, 5, 0) 0%, rgba(9, 7, 5, 0.05) 45%, rgba(9, 7, 5, 0.78) 78%, rgba(9, 7, 5, 0.94) 100%);
+  z-index: 12;
+  text-align: center;
+}
+#ts[hidden] { display: none; }
+
+.title-logo {
+  font-family: "Cinzel", Georgia, serif;
+  font-size: clamp(46px, 7.6vw, 84px);
+  font-weight: 900;
+  letter-spacing: 0.18em;
+  line-height: 0.95;
+  margin: 0 0 14px;
+  padding-left: 0.18em;
+}
+
+.q-menu-list {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  margin-bottom: 14px;
+}
+.q-menu-item {
+  appearance: none;
+  border: 0;
+  background: transparent;
+  padding: 6px 24px;
+  font-family: "Cinzel", Georgia, serif;
+  font-size: clamp(16px, 2.2vw, 22px);
+  font-weight: 800;
+  letter-spacing: 0.2em;
+  text-transform: uppercase;
+  color: var(--bone);
+  text-shadow: 0 2px 0 #000, 0 3px 12px rgba(0, 0, 0, 0.9);
+  cursor: pointer;
+  position: relative;
+  transition: color 120ms ease, transform 120ms ease;
+}
+.q-menu-item::before,
+.q-menu-item::after {
+  content: "";
+  position: absolute;
+  top: 50%;
+  width: 6px;
+  height: 6px;
+  background: var(--bronze-hi);
+  transform: translateY(-50%) rotate(45deg);
+  opacity: 0;
+  transition: opacity 120ms ease;
+  box-shadow: 0 0 8px rgba(245, 205, 124, 0.8);
+}
+.q-menu-item::before { left: 6px; }
+.q-menu-item::after { right: 6px; }
+.q-menu-item:hover,
+.q-menu-item:focus-visible,
+.q-menu-item.is-primary {
+  color: var(--bronze-hi);
+  outline: none;
+}
+.q-menu-item:hover::before,
+.q-menu-item:hover::after,
+.q-menu-item:focus-visible::before,
+.q-menu-item:focus-visible::after,
+.q-menu-item.is-primary::before,
+.q-menu-item.is-primary::after {
+  opacity: 1;
+}
+.q-menu-item:active { transform: translateY(1px); }
+
+.title-hint {
+  font-family: "JetBrains Mono", ui-monospace, monospace;
+  font-size: 11px;
+  color: var(--ash);
+  letter-spacing: 0.06em;
+  text-shadow: 0 1px 0 #000;
+  margin-bottom: 5px;
+}
+.title-credit {
+  font-family: "JetBrains Mono", ui-monospace, monospace;
+  font-size: 10px;
+  color: rgba(157, 141, 121, 0.6);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+/* Borderless Quake pause / options / death / victory scrim */
+.q-scrim {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: 20px;
+  background: radial-gradient(ellipse at center, rgba(14, 10, 7, 0.82) 0%, rgba(6, 4, 3, 0.92) 100%);
+  z-index: 20;
+  text-align: center;
+}
+.q-scrim[hidden] { display: none; }
+
+.q-scrim-title {
+  margin: 0 0 4px;
+  font-family: "Cinzel", Georgia, serif;
+  font-size: clamp(32px, 5.2vw, 54px);
+  font-weight: 900;
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+  padding-left: 0.18em;
+}
+.q-scrim-sub {
+  font-family: "JetBrains Mono", ui-monospace, monospace;
+  font-size: 11.5px;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  color: var(--ash);
+  margin-bottom: 20px;
+}
+
+.q-opts {
+  width: min(360px, 92vw);
+  display: flex;
+  flex-direction: column;
+  gap: 11px;
+  margin-bottom: 22px;
+  padding: 14px 0;
+  border-top: 1px solid rgba(201, 134, 64, 0.28);
+  border-bottom: 1px solid rgba(201, 134, 64, 0.28);
+}
+.q-opt-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  font-family: "JetBrains Mono", ui-monospace, monospace;
+  font-size: 12px;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--bone);
+}
+.q-opt-ctrl {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+.q-opt-ctrl output {
+  min-width: 24px;
+  text-align: right;
+  color: var(--bronze-hi);
+  font-variant-numeric: tabular-nums;
+}
+
+.q-opt-row input[type="range"] {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 128px;
+  height: 4px;
+  background: rgba(201, 134, 64, 0.3);
+  outline: none;
+  cursor: pointer;
+}
+.q-opt-row input[type="range"]::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  width: 12px;
+  height: 16px;
+  background: var(--bronze-hi);
+  border: 1px solid #1a0f07;
+  cursor: pointer;
+}
+.q-opt-row input[type="range"]::-moz-range-thumb {
+  width: 12px;
+  height: 16px;
+  border-radius: 0;
+  background: var(--bronze-hi);
+  border: 1px solid #1a0f07;
+  cursor: pointer;
+}
+
+.q-inline-btn {
+  appearance: none;
+  border: 0;
+  background: transparent;
+  padding: 3px 6px;
+  font-family: "JetBrains Mono", ui-monospace, monospace;
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--ash);
+  cursor: pointer;
+}
+.q-inline-btn:hover { color: var(--bone); }
+.q-inline-btn.is-on { color: var(--bronze-hi); }
+
+.q-seg {
+  display: inline-flex;
+  gap: 8px;
+}
+
+/* End / Death stats strip */
+.q-end-stats {
+  display: inline-flex;
+  gap: 28px;
+  margin-bottom: 22px;
+  padding: 12px 24px;
+  border-top: 1px solid rgba(201, 134, 64, 0.28);
+  border-bottom: 1px solid rgba(201, 134, 64, 0.28);
+}
+.q-end-stat {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+.q-end-stat span {
+  font-family: "JetBrains Mono", ui-monospace, monospace;
+  font-size: 10px;
+  letter-spacing: 0.16em;
+  color: var(--ash);
+  text-transform: uppercase;
+  margin-bottom: 2px;
+}
+.q-end-stat b {
+  font-family: "Cinzel", Georgia, serif;
+  font-size: 26px;
+  font-weight: 900;
+  color: var(--bronze-hi);
+  font-variant-numeric: tabular-nums;
+}
+
+.q-end-note {
+  margin: 0 0 16px;
+  font-family: "JetBrains Mono", ui-monospace, monospace;
+  font-size: 12px;
+  color: var(--bone);
+  letter-spacing: 0.04em;
+}
+
+.sr-only-legacy {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  opacity: 0;
+  pointer-events: none;
+}
+
+@media (max-width: 640px) {
+  #hud-bar { left: 12px; right: 12px; bottom: 10px; }
+  .hud-readout { min-width: 74px; }
+  .hud-meta { gap: 8px; font-size: 10.5px; }
+  .title-hint { display: none; }
+}
